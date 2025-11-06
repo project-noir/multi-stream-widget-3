@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Stream Live Widget</title>
+<link href="https://fonts.googleapis.com/css2?family=Aclonica&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; background:transparent; display:flex; justify-content:center; align-items:center; height:100vh;}
+  #labelContainer { font-family:'Aclonica',sans-serif; font-weight:bold; font-size:32px; color:white; text-shadow:0 0 10px rgba(255,255,255,0.6); text-align:center; opacity:0; transform:translateY(20px); transition:all 0.8s ease-in-out;}
+  .fadeIn { animation:fadeIn 1s forwards; }
+  .fadeOut { animation:fadeOut 1s forwards; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(20px);} to{opacity:1;transform:translateY(0);} }
+  @keyframes fadeOut { from{opacity:1;transform:translateY(0);} to{opacity:0;transform:translateY(-20px);} }
+</style>
+</head>
+<body>
+
+<div id="labelContainer">Loading...</div>
+
+<script>
+const container = document.getElementById("labelContainer");
+const rotationInterval = 7000;
+let labels = [];
+let index = 0;
+
+// --------------------- CONFIG ---------------------
+const twitchClientId = "YOUR_TWITCH_CLIENT_ID";
+const twitchClientSecret = "YOUR_TWITCH_CLIENT_SECRET";
+const twitchUserId = "YOUR_TWITCH_NUMERIC_ID";
+
+const youtubeApiKey = "YOUR_YOUTUBE_API_KEY";
+const youtubeChannelId = "YOUR_YOUTUBE_CHANNEL_ID";
+
+const kickJSONUrl = "kick.json"; // or webhook endpoint
+// ---------------------------------------------------
+
+// Twitch Access Token
+let twitchAccessToken = "";
+async function getTwitchToken() {
+  const res = await fetch(`https://id.twitch.tv/oauth2/token?client_id=${twitchClientId}&client_secret=${twitchClientSecret}&grant_type=client_credentials`, { method:"POST" });
+  const data = await res.json();
+  twitchAccessToken = data.access_token;
+}
+
+// Twitch latest follower
+async function fetchTwitchFollower() {
+  const res = await fetch(`https://api.twitch.tv/helix/users/follows?to_id=${twitchUserId}&first=1`, { headers:{ "Client-ID": twitchClientId, "Authorization": `Bearer ${twitchAccessToken}` } });
+  const data = await res.json();
+  return data.data?.[0]?.from_name || "—";
+}
+
+// Twitch latest subscriber (live via EventSub webhook)
+let twitchLatestSubscriber = "—";
+function updateTwitchSubscriber(name) { twitchLatestSubscriber = name; }
+// Implement server webhook to call this function when subscriber event occurs
+
+// YouTube latest subscriber (via OAuth 2.0)
+async function fetchYouTubeSubscriber() {
+  // Requires OAuth; token must be obtained on your server
+  // Example: fetch from your server endpoint that has valid token
+  // Here is a placeholder:
+  return "YTSub1";
+}
+
+// Kick latest follower/subscriber
+async function fetchKick() {
+  const res = await fetch(kickJSONUrl);
+  const data = await res.json();
+  return { latestFollower: data.kickLatestFollower || "—", latestSubscriber: data.kickLatestSubscriber || "—" };
+}
+
+// Update labels
+async function updateLabels() {
+  const [kickData, twitchFollower, ytSub] = await Promise.all([
+    fetchKick(),
+    fetchTwitchFollower(),
+    fetchYouTubeSubscriber()
+  ]);
+
+  labels = [
+    `Kick: <span style="color:#00ffcc">${kickData.latestFollower}</span>`,
+    `Kick Subscriber: <span style="color:#00ffcc">${kickData.latestSubscriber}</span>`,
+    `YouTube Subscriber: <span style="color:#ff4444">${ytSub}</span>`,
+    `Twitch: <span style="color:#9146FF">${twitchFollower}</span>`,
+    `Twitch Subscriber: <span style="color:#9146FF">${twitchLatestSubscriber}</span>`
+  ];
+}
+
+// Rotate labels
+function rotateLabels() {
+  container.classList.remove("fadeIn");
+  container.classList.add("fadeOut");
+  setTimeout(() => {
+    container.innerHTML = labels[index];
+    container.classList.remove("fadeOut");
+    container.classList.add("fadeIn");
+    index = (index + 1) % labels.length;
+  }, 1000);
+}
+
+// Start rotation
+async function startRotation() {
+  await getTwitchToken();
+  await updateLabels();
+  container.innerHTML = labels[index];
+  container.classList.add("fadeIn");
+  index++;
+
+  setInterval(async () => {
+    await updateLabels();
+    rotateLabels();
+  }, rotationInterval);
+}
+
+startRotation();
+</script>
+
+</body>
+</html>

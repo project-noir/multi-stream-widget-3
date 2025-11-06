@@ -1,0 +1,4 @@
+{
+  "kickLatestFollower": "KickUser1",
+  "kickLatestSubscriber": "KickSub1"
+}
